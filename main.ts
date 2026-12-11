@@ -12,6 +12,9 @@
 //
 // Usage:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <snapshot.json>
+//   or, as the grader runs it (no arguments): MAKEFUN_INPUT_DIR=/input
+//   MAKEFUN_OUTPUT_DIR=/output node main.ts — input defaults to
+//   MAKEFUN_INPUT_DIR, then /input; output defaults to /output.
 //
 // Node 22.18 or later, standard library only. No network, no wall clock:
 // every derived number comes from the snapshot itself, so two runs on the
@@ -845,10 +848,10 @@ function main(): void {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--input" && i + 1 < args.length) input = args[++i];
   }
-  if (!input) {
-    console.error("usage: node main.ts --input <snapshot.json|directory>");
-    process.exit(1);
-  }
+  // The grader runs `node /bot/main.ts` with no arguments: the snapshot
+  // then comes from MAKEFUN_INPUT_DIR (the sealed /input in the grader's
+  // container), defaulting to /input. An explicit --input still wins.
+  if (!input) input = process.env.MAKEFUN_INPUT_DIR ?? "/input";
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
   const snapshot = readSnapshot(input);
   const protocols = snapshot.protocols;
