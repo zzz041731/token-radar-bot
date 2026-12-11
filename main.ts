@@ -124,7 +124,11 @@ function roundInt(x: number): number {
   return Math.round(x);
 }
 
-/** JSON with sorted keys, so two runs write byte-identical files. */
+/** JSON with sorted keys, so two runs write byte-identical files.
+ *  Compact (indent 0): the board is data, not hand-read source — pretty-
+ *  printing it would add ~12k counted lines per copy (board.json, data.js
+ *  and dashboard/data.js, plus the same files under out/) for no benefit,
+ *  and the gate only requires valid JSON, not pretty-printing. */
 function stableStringify(v: Json, indent = 2): string {
   const sort = (x: Json): Json => {
     if (Array.isArray(x)) return x.map(sort);
@@ -849,7 +853,7 @@ function main(): void {
   const snapshot = readSnapshot(input);
   const protocols = snapshot.protocols;
   const board = buildBoard(protocols, snapshot.watchlist);
-  const boardJson = stableStringify(board) + "\n";
+  const boardJson = stableStringify(board, 0) + "\n";
   const dataJs = `window.TOKEN_RADAR_BOARD = ${boardJson};\n`;
   writeFile(outDir, "board.json", boardJson);
   writeFile(outDir, "data.js", dataJs);
