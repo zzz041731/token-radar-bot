@@ -1,0 +1,13 @@
+{
+  "name": "token-radar",
+  "version": "1.0.0",
+  "description": "Token launch radar: rank pre-token DeFi protocols by implied launch value",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node main.ts --input ../snapshot-dev.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Token Launch Radar — token-radar-01</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--green:#3fb950;--amber:#d29922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+header{padding:20px 24px;border-bottom:1px solid var(--line)}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:var(--muted)}
+.kpis{display:flex;gap:12px;flex-wrap:wrap;padding:16px 24px}.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:150px}.kpi b{display:block;font-size:20px}.kpi span{color:var(--muted);font-size:12px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;padding:0 24px 12px}.controls input,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 10px}.controls label{color:var(--muted);align-self:center}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{cursor:pointer;color:var(--muted);position:sticky;top:0;background:var(--panel)}tr:hover td{background:#1c2128}tr.sel td{background:#1f2c3d}
+.num{text-align:right}.watch{color:var(--amber);font-weight:700}
+.wrap{padding:0 24px 24px;overflow-x:auto}
+#detail{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:0 24px 24px;padding:16px 20px}
+#detail h2{margin:0 0 4px}#detail .muted{color:var(--muted)}#detail ol{margin:8px 0;padding-left:20px}
+#detail .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+#detail .cell b{display:block;font-size:18px}#detail .cell span{color:var(--muted);font-size:12px}
+#model{margin:0 24px 24px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 20px}
+#model code{background:#0d1117;padding:2px 6px;border-radius:4px}
+footer{padding:0 24px 24px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>Token Launch Radar</h1><p>Pre-token DeFi protocols, ranked by implied launch value. Data as of <span id="asof"></span>. An implied value is the entry's own claim, not investment advice.</p></header>
+<section class="kpis" id="kpis"></section>
+<div class="controls">
+<input id="q" type="search" placeholder="Search name or category…" size="28">
+<select id="cat"><option value="">All categories</option></select>
+<select id="chain"><option value="">All chains</option></select>
+<label><input id="wl" type="checkbox"> Watchlist only (snapshot's watchlist)</label>
+<label><input id="early" type="checkbox"> Early only (below $50M)</label>
+</div>
+<div class="wrap"><table id="board"><thead><tr>
+<th data-k="rank">#</th><th data-k="name">Protocol</th><th data-k="category">Category</th><th data-k="mainChain">Main chain</th>
+<th data-k="tvl" class="num">TVL</th><th data-k="impliedValue" class="num">Implied value</th>
+<th data-k="launchOdds" class="num">Launch odds</th><th data-k="expectedValue" class="num">Expected value</th>
+</tr></thead><tbody></tbody></table></div>
+<section id="detail"><p class="muted">Click a row to see its detail view and farm plan.</p></section>
+<section id="model"></section>
+<footer>Built by an AI agent for make.fun's “Build the best token launch radar” bounty. Model radar-1: fitted log-log comps curve on the snapshot's own trading protocols; no hardcoded list of names. Farm costs are estimates.</footer>
+<script src="./data.js"></script>
+<script>
+const B = window.TOKEN_RADAR_BOARD;
+const rows = B.rows;
+const fmt$ = (n) => n >= 1e9 ? "$" + (n/1e9).toFixed(2) + "B" : n >= 1e6 ? "$" + (n/1e6).toFixed(1) + "M" : "$" + Math.round(n/1e3) + "K";
+document.getElementById("asof").textContent = B.dataAsOf;
+const k = B.totals;
+document.getElementById("kpis").innerHTML = [
+  [B.snapshotProtocols, "protocols in snapshot"],
+  [k.rows, "ranked launch candidates"],
+  [k.watchlist, "on the snapshot's watchlist"],
+  [fmt$(k.totalImplied), "combined implied value"],
+  [fmt$(k.totalExpected), "combined expected value"],
+].map(([v, l]) => '<div class="kpi"><b>' + v + '</b><span>' + l + '</span></div>').join("");
+const cats = [...new Set(rows.map(r => r.category))].sort();
+const chains = [...new Set(rows.flatMap(r => r.chains))].sort();
+document.getElementById("cat").innerHTML = '<option value="">All categories</option>' + cats.map(c => '<option>' + c + '</option>').join("");
+document.getElementById("chain").innerHTML = '<option value="">All chains</option>' + chains.map(c => '<option>' + c + '</option>').join("");
+let sortKey = "rank", sortDir = 1;
+function filtered() {
+  const q = document.getElementById("q").value.toLowerCase();
+  const cat = document.getElementById("cat").value;
+  const chain = document.getElementById("chain").value;
+  const wl = document.getElementById("wl").checked;
+  const early = document.getElementById("early").checked;
+  let out = rows.filter(r =>
+    (!q || r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q)) &&
+    (!cat || r.category === cat) && (!chain || r.chains.includes(chain)) &&
+    (!wl || r.watchlist) && (!early || !r.watchlist));
+  out = [...out].sort((a, b) => (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * sortDir);
+  return out;
+}
+function render() {
+  const tb = document.querySelector("#board tbody");
+  tb.innerHTML = filtered().map(r =>
+    '<tr data-slug="' + r.slug + '"><td>' + r.rank + (r.watchlist ? ' <span class="watch">★</span>' : '') + '</td><td>' + r.name + '</td><td>' + r.category + '</td><td>' + r.mainChain + '</td>' +
+    '<td class="num">' + fmt$(r.tvl) + '</td><td class="num">' + fmt$(r.impliedValue) + '</td>' +
+    '<td class="num">' + Math.round(r.launchOdds * 100) + '%</td><td class="num">' + fmt$(r.expectedValue) + '</td></tr>').join("");
+  tb.querySelectorAll("tr").forEach(tr => tr.onclick = () => showDetail(tr.dataset.slug));
+}
+function showDetail(slug) {
+  const r = rows.find(x => x.slug === slug);
+  if (!r) return;
+  document.querySelectorAll("#board tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.slug === slug));
+  const f = r.farmPlan;
+  document.getElementById("detail").innerHTML =
+    '<h2>' + r.name + (r.watchlist ? ' <span class="watch">★ Watchlist</span>' : '') + '</h2>' +
+    '<p class="muted">' + r.category + ' · ' + r.chains.join(", ") + ' · TVL ' + fmt$(r.tvl) + (r.ageDays != null ? ' · ' + r.ageDays + ' days old' : '') + '</p>' +
+    '<div class="grid">' +
+    '<div class="cell"><b>' + fmt$(r.impliedValue) + '</b><span>implied launch value</span></div>' +
+    '<div class="cell"><b>' + Math.round(r.launchOdds * 100) + '%</b><span>launch odds</span></div>' +
+    '<div class="cell"><b>' + fmt$(r.expectedValue) + '</b><span>expected value</span></div>' +
+    '<div class="cell"><b>' + fmt$(r.fittedValue) + '</b><span>fitted value (comps curve)</span></div>' +
+    '<div class="cell"><b>' + r.growth.toFixed(2) + ' × ' + r.maturity.toFixed(2) + ' × ' + r.breadth.toFixed(2) + '</b><span>growth × maturity × breadth</span></div>' +
+    '<div class="cell"><b>$' + f.capitalUsd + ' · $' + f.estCostUsd + ' gas</b><span>suggested capital · est. gas (7 tx)</span></div>' +
+    '</div><h3>Farm plan</h3><ol>' + f.steps.map(s => '<li>' + s + '</li>').join("") + '</ol>' +
+    '<p class="muted">Estimated time: ' + f.timeHours + ' hours across the season. Costs are estimates for the main chain (' + f.mainChain + '); check live gas before you act.</p>';
+}
+document.querySelectorAll("#board th").forEach(th => th.onclick = () => {
+  const k2 = th.dataset.k;
+  if (sortKey === k2) sortDir = -sortDir; else { sortKey = k2; sortDir = 1; }
+  render();
+});
+["q", "cat", "chain", "wl", "early"].forEach(id => document.getElementById(id).addEventListener("input", render));
+const m = B.modelDetail, f = m.fit;
+document.getElementById("model").innerHTML =
+  '<h2>Model radar-1</h2><p><code>' + m.formula + '</code></p>' +
+  '<p>Comps curve fitted on the snapshot itself: <code>log(mcap) = ' + f.a + ' + ' + f.b + ' × log(TVL)</code>, ' + f.nComps + ' trading protocols, R² ' + f.r2 + ', holdout R² ' + f.holdoutR2 + ' (every 5th comp held out). ' +
+  'The P25–P75 band is fitted × e^[' + f.bandLow + ', ' + f.bandHigh + ']; ' + Math.round(f.bandCoverage * 100) + '% of holdout market caps fall inside it.</p>' +
+  '<p>Growth: <code>' + m.growth + '</code>. Maturity: <code>' + m.maturity + '</code>. Breadth: <code>' + m.breadth + '</code>.</p>' +
+  '<p>' + m.oddsMethod + '</p>' +
+  '<p>Launch odds by age bucket: ' + Object.entries(m.odds.buckets).map(([k3, v]) => k3 + ' ' + Math.round(v * 100) + '%').join(' · ') + '.</p>' +
+  '<p>Funnel — snapshot ' + B.funnel.snapshot + ' · live token ' + B.funnel.liveToken + ' · pre-token ' + B.funnel.preToken +
+  ' · excluded: exchanges ' + B.funnel.excludedExchange + ', versioned pools ' + B.funnel.excludedVersioned + ', wrapped/staked ' + B.funnel.excludedWrapped + ', no TVL ' + B.funnel.noTvl +
+  ' · ranked ' + B.funnel.ranked + ' (' + B.funnel.watchlist + ' watchlist + ' + B.funnel.early + ' early).</p>';
+render();
+showDetail(rows[0].slug);
+</script>
+</body>
+</html>
